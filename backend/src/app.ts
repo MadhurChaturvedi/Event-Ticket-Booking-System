@@ -5,11 +5,13 @@ import helmet from 'helmet';
 import Redis from 'ioredis';
 import { Logger } from 'pino';
 import pinoHttp from 'pino-http';
+import swaggerUi from 'swagger-ui-express';
 import { AppConfig } from './config/env';
 import { AuthController } from './controllers/AuthController';
 import { BookingController } from './controllers/BookingController';
 import { EventController } from './controllers/EventController';
 import { HealthCheckers, HealthController } from './controllers/HealthController';
+import { openApiSpec } from './docs/openapi';
 import { ForbiddenError, NotFoundError } from './errors/AppError';
 import { CacheService } from './infra/cacheService';
 import { checkMongoHealth } from './infra/db';
@@ -123,6 +125,10 @@ export function createApp(deps: AppDependencies): Express {
   }
 
   app.get('/health', healthController.getHealth);
+  app.get('/api/docs.json', (_req, res) => {
+    res.status(200).json(openApiSpec);
+  });
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
   app.use(
     '/api',
     createApiRouter({
