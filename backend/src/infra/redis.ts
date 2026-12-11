@@ -4,11 +4,12 @@ import { Logger } from 'pino';
 /**
  * Creates a configured ioredis client with structured error logging.
  */
-export function createRedisClient(redisUrl: string, logger: Logger): Redis {
+export function createRedisClient(redisUrl: string, logger: Logger, keyPrefix?: string): Redis {
   const client = new Redis(redisUrl, {
+    keyPrefix,
     maxRetriesPerRequest: 1,
     enableReadyCheck: true,
-    connectTimeout: 3000,
+    connectTimeout: 5000,
     retryStrategy: (times) => Math.min(times * 200, 2000),
   });
 
