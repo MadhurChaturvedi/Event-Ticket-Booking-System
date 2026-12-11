@@ -10,7 +10,7 @@ import { AuthController } from './controllers/AuthController';
 import { BookingController } from './controllers/BookingController';
 import { EventController } from './controllers/EventController';
 import { HealthCheckers, HealthController } from './controllers/HealthController';
-import { NotFoundError } from './errors/AppError';
+import { ForbiddenError, NotFoundError } from './errors/AppError';
 import { CacheService } from './infra/cacheService';
 import { checkMongoHealth } from './infra/db';
 import { IdempotencyService } from './infra/idempotencyService';
@@ -72,7 +72,7 @@ export function createApp(deps: AppDependencies): Express {
           callback(null, true);
           return;
         }
-        callback(new Error(`Origin ${origin} not allowed by CORS`));
+        callback(new ForbiddenError('CORS_ORIGIN_DENIED', `Origin ${origin} not allowed by CORS`));
       },
       credentials: true,
     }),
