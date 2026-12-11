@@ -7,7 +7,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   prettierConfig,
   {
-    ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'jest.config.ts'],
+    ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'jest.config.js'],
   },
   {
     files: ['src/**/*.ts', 'tests/**/*.ts'],
