@@ -1,0 +1,28 @@
+{
+  "name": "event-ticket-booking-system",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml}\""
+  },
+  "lint-staged": {
+    "*.{json,md,yml}": [
+      "prettier --write"
+    ],
+    "backend/src/**/*.{ts,js}": [
+      "prettier --write",
+      "eslint --config backend/eslint.config.mjs --fix"
+    ],
+    "backend/tests/**/*.{ts,js}": [
+      "prettier --write",
+      "eslint --config backend/eslint.config.mjs --fix"
+    ]
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
+    "prettier": "^3.5.3"
+  }
+}
