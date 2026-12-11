@@ -1,8 +1,8 @@
-import { createApp } from './app';
+import { buildAppDependencies, createApp } from './app';
 import { loadConfig } from './config/env';
-import { checkMongoHealth, connectMongo, disconnectMongo } from './infra/db';
+import { connectMongo, disconnectMongo } from './infra/db';
 import { createLogger } from './infra/logger';
-import { checkRedisHealth, createRedisClient } from './infra/redis';
+import { createRedisClient } from './infra/redis';
 
 async function bootstrap(): Promise<void> {
   const config = loadConfig();
@@ -11,14 +11,8 @@ async function bootstrap(): Promise<void> {
   await connectMongo(config.mongoUri, logger);
   const redisClient = createRedisClient(config.redisUrl, logger);
 
-  const app = createApp({
-    config,
-    logger,
-    healthCheckers: {
-      checkMongo: checkMongoHealth,
-      checkRedis: () => checkRedisHealth(redisClient),
-    },
-  });
+  const deps = buildAppDependencies(config, logger, redisClient);
+  const app = createApp(deps);
 
   const server = app.listen(config.port, () => {
     logger.info({ port: config.port, env: config.nodeEnv }, 'Backend server listening');

@@ -1,20 +1,48 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import express, { Express } from 'express';
+import express, { Express, RequestHandler } from 'express';
 import helmet from 'helmet';
+import Redis from 'ioredis';
 import { Logger } from 'pino';
 import pinoHttp from 'pino-http';
 import { AppConfig } from './config/env';
+import { AuthController } from './controllers/AuthController';
 import { HealthCheckers, HealthController } from './controllers/HealthController';
 import { NotFoundError } from './errors/AppError';
+import { checkMongoHealth } from './infra/db';
+import { RateLimiter } from './infra/rateLimiter';
+import { checkRedisHealth } from './infra/redis';
+import { TokenService } from './infra/tokenService';
+import { createRateLimitMiddleware } from './middleware/rateLimit';
 import { errorHandler } from './middleware/errorHandler';
 import { requestIdMiddleware } from './middleware/requestId';
+import { MongoUserRepository } from './repositories/MongoUserRepository';
 import { createApiRouter } from './routes';
+import { AuthService } from './services/AuthService';
 
 export interface AppDependencies {
   config: AppConfig;
   logger: Logger;
   healthCheckers: HealthCheckers;
+  authService?: AuthService;
+  tokenService?: TokenService;
+  rateLimiter?: RateLimiter;
+}
+
+function resolveGlobalRateLimitKey(req: express.Request, tokenService?: TokenService): string {
+  if (req.user?.id) {
+    return `rl:global:user:${req.user.id}`;
+  }
+  const authHeader = req.header('authorization');
+  if (tokenService && authHeader?.startsWith('Bearer ')) {
+    try {
+      const payload = tokenService.verifyAccessToken(authHeader.slice('Bearer '.length).trim());
+      return `rl:global:user:${payload.sub}`;
+    } catch {
+      // Fall back to IP keying if token is missing/expired
+    }
+  }
+  return `rl:global:ip:${req.ip ?? 'unknown'}`;
 }
 
 /**
@@ -51,8 +79,43 @@ export function createApp(deps: AppDependencies): Express {
   }
 
   const healthController = new HealthController(deps.healthCheckers);
+  const authController = deps.authService
+    ? new AuthController(deps.authService, deps.config)
+    : undefined;
+
+  let authRateLimiter: RequestHandler | undefined;
+  let globalRateLimiter: RequestHandler | undefined;
+
+  if (deps.rateLimiter) {
+    authRateLimiter = createRateLimitMiddleware({
+      limiter: deps.rateLimiter,
+      maxRequests: 10,
+      windowSeconds: 60,
+      keyGenerator: (req) => {
+        const rawEmail =
+          typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'unknown';
+        return `rl:auth:${req.ip ?? 'unknown'}:${rawEmail}`;
+      },
+    });
+
+    globalRateLimiter = createRateLimitMiddleware({
+      limiter: deps.rateLimiter,
+      maxRequests: 100,
+      windowSeconds: 60,
+      keyGenerator: (req) => resolveGlobalRateLimitKey(req, deps.tokenService),
+    });
+  }
+
   app.get('/health', healthController.getHealth);
-  app.use('/api', createApiRouter({ healthController }));
+  app.use(
+    '/api',
+    createApiRouter({
+      healthController,
+      authController,
+      authRateLimiter,
+      globalRateLimiter,
+    }),
+  );
 
   app.use((_req, _res, next) => {
     next(new NotFoundError('ROUTE_NOT_FOUND', 'Route not found'));
@@ -61,4 +124,36 @@ export function createApp(deps: AppDependencies): Express {
   app.use(errorHandler(deps.logger));
 
   return app;
+}
+
+/**
+ * Wires production/integration dependencies against live MongoDB and Redis clients.
+ */
+export function buildAppDependencies(
+  config: AppConfig,
+  logger: Logger,
+  redisClient: Redis,
+): AppDependencies {
+  const tokenService = new TokenService({
+    redis: redisClient,
+    jwtAccessSecret: config.jwtAccessSecret,
+    jwtAccessExpiresIn: config.jwtAccessExpiresIn,
+    refreshTokenTtlSeconds: config.refreshTokenTtlSeconds,
+    logger,
+  });
+  const rateLimiter = new RateLimiter(redisClient, logger);
+  const userRepo = new MongoUserRepository();
+  const authService = new AuthService(userRepo, tokenService);
+
+  return {
+    config,
+    logger,
+    healthCheckers: {
+      checkMongo: checkMongoHealth,
+      checkRedis: () => checkRedisHealth(redisClient),
+    },
+    authService,
+    tokenService,
+    rateLimiter,
+  };
 }
