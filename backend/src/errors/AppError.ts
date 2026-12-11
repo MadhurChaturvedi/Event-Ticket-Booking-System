@@ -68,3 +68,9 @@ export class RateLimitError extends AppError {
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+
+export class ServiceUnavailableError extends AppError {
+  constructor(code = 'SERVICE_UNAVAILABLE', message = 'Required service unavailable') {
+    super(503, code, message);
+  }
+}
