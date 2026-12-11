@@ -1,0 +1,104 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as bookingsApi from '../api/bookingsApi';
+import { BookingModal } from '../components/events/BookingModal';
+import { EventCard } from '../components/events/EventCard';
+import { ToastProvider } from '../components/layout/ToastProvider';
+import { EventItem } from '../types/api';
+
+vi.mock('../api/bookingsApi');
+
+function renderWithProviders(ui: React.ReactElement) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const baseEvent: EventItem = {
+  id: 'ev-1',
+  eventCode: 'ROCK-1',
+  name: 'Indie Rock Night',
+  venue: 'Mumbai Arena',
+  category: 'concert',
+  dateTime: new Date(Date.now() + 86400_000).toISOString(),
+  ticketPrice: 500,
+  totalSeats: 100,
+  seatsAvailable: 3,
+  createdBy: 'admin-1',
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+};
+
+describe('BookingModal and EventCard disabled states', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('updates ticket quantity via stepper up to seatsAvailable and updates live total', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    vi.mocked(bookingsApi.bookTickets).mockResolvedValue({
+      id: 'b-1',
+      userId: 'u-1',
+      eventId: 'ev-1',
+      tickets: 3,
+      unitPrice: 500,
+      totalPrice: 1500,
+      bookedAt: new Date().toISOString(),
+      status: 'confirmed',
+      cancelledAt: null,
+      canCancel: true,
+      event: baseEvent,
+    });
+
+    renderWithProviders(<BookingModal event={baseEvent} onClose={onClose} />);
+
+    const incBtn = screen.getByRole('button', { name: /increase ticket quantity/i });
+    const decBtn = screen.getByRole('button', { name: /decrease ticket quantity/i });
+
+    expect(decBtn).toBeDisabled();
+    expect(screen.getByTestId('ticket-quantity')).toHaveTextContent('1');
+    expect(screen.getByTestId('booking-total')).toHaveTextContent('500');
+
+    await user.click(incBtn);
+    expect(screen.getByTestId('ticket-quantity')).toHaveTextContent('2');
+    expect(screen.getByTestId('booking-total')).toHaveTextContent('1,000');
+
+    await user.click(incBtn);
+    expect(screen.getByTestId('ticket-quantity')).toHaveTextContent('3');
+    expect(incBtn).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /confirm booking/i }));
+    await waitFor(() => {
+      expect(bookingsApi.bookTickets).toHaveBeenCalledWith('ev-1', 3, expect.any(String));
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
+  it('shows disabled Sold out and Event started buttons on EventCard', () => {
+    const soldOutEvent: EventItem = { ...baseEvent, seatsAvailable: 0 };
+    const startedEvent: EventItem = {
+      ...baseEvent,
+      id: 'ev-2',
+      dateTime: new Date(Date.now() - 60_000).toISOString(),
+    };
+
+    renderWithProviders(
+      <>
+        <EventCard event={soldOutEvent} onBookClick={vi.fn()} />
+        <EventCard event={startedEvent} onBookClick={vi.fn()} />
+      </>,
+    );
+
+    const soldOutBtn = screen.getByRole('button', { name: 'Sold out' });
+    const startedBtn = screen.getByRole('button', { name: 'Event started' });
+    expect(soldOutBtn).toBeDisabled();
+    expect(startedBtn).toBeDisabled();
+  });
+});
