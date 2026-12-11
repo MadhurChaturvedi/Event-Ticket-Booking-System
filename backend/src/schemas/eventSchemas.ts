@@ -55,6 +55,60 @@ export const listEventsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(12),
 });
 
+const optionalTrimmedString = z.preprocess((val) => {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}, z.string().max(140).optional());
+
+const optionalCategory = z.preprocess((val) => {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}, z.enum(EVENT_CATEGORIES).optional());
+
+const optionalDate = z.preprocess(
+  (val) => {
+    if (typeof val !== 'string') return undefined;
+    const trimmed = val.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  },
+  z.coerce
+    .date()
+    .refine((d) => !Number.isNaN(d.getTime()), 'Invalid date')
+    .optional(),
+);
+
+const optionalPrice = z.preprocess((val) => {
+  if (val === '' || val === undefined || val === null) return undefined;
+  if (typeof val === 'string' && val.trim() === '') return undefined;
+  return val;
+}, z.coerce.number().pipe(nonNegativeDecimalPrice).optional());
+
+const optionalPositiveInt = (fallback: number, max?: number) =>
+  z.preprocess(
+    (val) => {
+      if (val === '' || val === undefined || val === null) return undefined;
+      if (typeof val === 'string' && val.trim() === '') return undefined;
+      return val;
+    },
+    (max ? z.coerce.number().int().min(1).max(max) : z.coerce.number().int().min(1)).default(
+      fallback,
+    ),
+  );
+
+export const searchEventsQuerySchema = z.object({
+  name: optionalTrimmedString,
+  venue: optionalTrimmedString,
+  category: optionalCategory,
+  dateFrom: optionalDate,
+  dateTo: optionalDate,
+  priceMin: optionalPrice,
+  priceMax: optionalPrice,
+  page: optionalPositiveInt(1),
+  limit: optionalPositiveInt(12, 100),
+});
+
 export const eventIdParamsSchema = z.object({
   id: z.string().trim().min(1),
 });
@@ -62,3 +116,4 @@ export const eventIdParamsSchema = z.object({
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
+export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;

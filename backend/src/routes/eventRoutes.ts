@@ -6,6 +6,7 @@ import {
   createEventSchema,
   eventIdParamsSchema,
   listEventsQuerySchema,
+  searchEventsQuerySchema,
   updateEventSchema,
 } from '../schemas/eventSchemas';
 
@@ -18,6 +19,7 @@ export function createEventRouter(
   router.use(authenticateMiddleware);
 
   router.get('/', validate({ query: listEventsQuerySchema }), controller.listUpcoming);
+  router.get('/search', validate({ query: searchEventsQuerySchema }), controller.search);
   router.post('/', authorize('admin'), validate({ body: createEventSchema }), controller.create);
   router.put(
     '/:id',

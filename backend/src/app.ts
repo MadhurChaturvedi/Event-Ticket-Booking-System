@@ -12,6 +12,7 @@ import { EventController } from './controllers/EventController';
 import { HealthCheckers, HealthController } from './controllers/HealthController';
 import { NotFoundError } from './errors/AppError';
 import { checkMongoHealth } from './infra/db';
+import { CacheService } from './infra/cacheService';
 import { RateLimiter } from './infra/rateLimiter';
 import { checkRedisHealth } from './infra/redis';
 import { TokenService } from './infra/tokenService';
@@ -152,6 +153,7 @@ export function buildAppDependencies(
     logger,
   });
   const rateLimiter = new RateLimiter(redisClient, logger);
+  const cacheService = new CacheService(redisClient, logger);
   const userRepo = new MongoUserRepository();
   const eventRepo = new MongoEventRepository();
   const bookingChecker: IConfirmedBookingChecker = {
@@ -167,7 +169,7 @@ export function buildAppDependencies(
     },
   };
   const authService = new AuthService(userRepo, tokenService);
-  const eventService = new EventService(eventRepo, bookingChecker);
+  const eventService = new EventService(eventRepo, bookingChecker, cacheService);
 
   return {
     config,

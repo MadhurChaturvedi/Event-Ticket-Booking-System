@@ -1,8 +1,18 @@
 import { ConflictError, NotFoundError } from '../errors/AppError';
+import { CacheService } from '../infra/cacheService';
 import { EventDto, toEventDto } from '../mappers/eventMapper';
 import { toMinorUnits } from '../mappers/moneyMapper';
-import { IEventRepository, UpdateEventData } from '../repositories/interfaces/IEventRepository';
-import { CreateEventInput, ListEventsQuery, UpdateEventInput } from '../schemas/eventSchemas';
+import {
+  IEventRepository,
+  PaginatedEventsResult,
+  UpdateEventData,
+} from '../repositories/interfaces/IEventRepository';
+import {
+  CreateEventInput,
+  ListEventsQuery,
+  SearchEventsQuery,
+  UpdateEventInput,
+} from '../schemas/eventSchemas';
 
 export interface IConfirmedBookingChecker {
   hasConfirmedBookingsForEvent(eventId: string): Promise<boolean>;
@@ -21,19 +31,58 @@ export interface PaginatedEventsDto {
 }
 
 /**
- * Business logic for event management, enforcing unique codes, seat invariants, and deletion rules.
+ * Business logic for event management, search, and versioned cache invalidation.
  */
 export class EventService {
   constructor(
     private readonly eventRepo: IEventRepository,
     private readonly bookingChecker: IConfirmedBookingChecker,
-    private readonly onEventMutation?: () => Promise<void>,
+    private readonly cache?: CacheService,
   ) {}
 
   private async invalidateCache(): Promise<void> {
-    if (this.onEventMutation) {
-      await this.onEventMutation();
+    if (this.cache) {
+      await this.cache.bumpEventsVersion();
     }
+  }
+
+  private async withEventListCache(
+    cacheQuery: Record<string, unknown>,
+    page: number,
+    limit: number,
+    loader: () => Promise<PaginatedEventsResult>,
+  ): Promise<PaginatedEventsDto> {
+    if (this.cache) {
+      const key = await this.cache.buildEventListKey(cacheQuery);
+      const cached = await this.cache.getJson<PaginatedEventsDto>(key);
+      if (cached) {
+        return cached;
+      }
+
+      const fresh = await this.buildPaginatedResponse(page, limit, loader);
+      await this.cache.setJson(key, fresh, 60);
+      return fresh;
+    }
+
+    return this.buildPaginatedResponse(page, limit, loader);
+  }
+
+  private async buildPaginatedResponse(
+    page: number,
+    limit: number,
+    loader: () => Promise<PaginatedEventsResult>,
+  ): Promise<PaginatedEventsDto> {
+    const result = await loader();
+    const totalPages = Math.max(1, Math.ceil(result.total / limit));
+    return {
+      events: result.items.map(toEventDto),
+      pagination: {
+        page,
+        limit,
+        total: result.total,
+        totalPages,
+      },
+    };
   }
 
   /**
@@ -56,20 +105,55 @@ export class EventService {
   }
 
   /**
-   * Lists upcoming events sorted ascending by dateTime with pagination metadata.
+   * Lists upcoming events sorted ascending by dateTime with pagination and Redis caching.
    */
   async listUpcomingEvents(query: ListEventsQuery): Promise<PaginatedEventsDto> {
-    const result = await this.eventRepo.findUpcoming(query.page, query.limit, new Date());
-    const totalPages = Math.max(1, Math.ceil(result.total / query.limit));
-    return {
-      events: result.items.map(toEventDto),
-      pagination: {
+    return this.withEventListCache(
+      { scope: 'list', page: query.page, limit: query.limit },
+      query.page,
+      query.limit,
+      () => this.eventRepo.findUpcoming(query.page, query.limit, new Date()),
+    );
+  }
+
+  /**
+   * Searches upcoming events across combinable filters with versioned Redis caching.
+   */
+  async searchEvents(query: SearchEventsQuery): Promise<PaginatedEventsDto> {
+    const priceMinMinor = query.priceMin !== undefined ? toMinorUnits(query.priceMin) : undefined;
+    const priceMaxMinor = query.priceMax !== undefined ? toMinorUnits(query.priceMax) : undefined;
+
+    return this.withEventListCache(
+      {
+        scope: 'search',
+        name: query.name,
+        venue: query.venue,
+        category: query.category,
+        dateFrom: query.dateFrom,
+        dateTo: query.dateTo,
+        priceMinMinor,
+        priceMaxMinor,
         page: query.page,
         limit: query.limit,
-        total: result.total,
-        totalPages,
       },
-    };
+      query.page,
+      query.limit,
+      () =>
+        this.eventRepo.searchUpcoming(
+          {
+            name: query.name,
+            venue: query.venue,
+            category: query.category,
+            dateFrom: query.dateFrom,
+            dateTo: query.dateTo,
+            priceMinMinor,
+            priceMaxMinor,
+          },
+          query.page,
+          query.limit,
+          new Date(),
+        ),
+    );
   }
 
   /**

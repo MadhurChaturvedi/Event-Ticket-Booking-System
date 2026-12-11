@@ -1,12 +1,14 @@
 import mongoose from 'mongoose';
 import { ConflictError } from '../errors/AppError';
 import { isDuplicateKeyError } from '../infra/mongoErrors';
+import { escapeRegex } from '../infra/regex';
 import { EventDocument, EventModel } from '../models/Event';
 import {
   CreateEventData,
   EventEntity,
   IEventRepository,
   PaginatedEventsResult,
+  SearchEventsFilter,
   UpdateEventData,
 } from './interfaces/IEventRepository';
 
@@ -68,6 +70,52 @@ export class MongoEventRepository implements IEventRepository {
     const [docs, total] = await Promise.all([
       EventModel.find(filter).sort({ dateTime: 1 }).skip(skip).limit(limit).exec(),
       EventModel.countDocuments(filter).exec(),
+    ]);
+
+    return {
+      items: docs.map(toEventEntity),
+      total,
+    };
+  }
+
+  async searchUpcoming(
+    filter: SearchEventsFilter,
+    page: number,
+    limit: number,
+    now: Date,
+  ): Promise<PaginatedEventsResult> {
+    const dateRange: Record<string, Date> = { $gt: now };
+    if (filter.dateFrom) {
+      dateRange.$gte = filter.dateFrom;
+    }
+    if (filter.dateTo) {
+      dateRange.$lte = filter.dateTo;
+    }
+
+    const mongoFilter: Record<string, unknown> = {
+      dateTime: dateRange,
+    };
+
+    if (filter.name) {
+      mongoFilter.name = { $regex: escapeRegex(filter.name), $options: 'i' };
+    }
+    if (filter.venue) {
+      mongoFilter.venue = { $regex: escapeRegex(filter.venue), $options: 'i' };
+    }
+    if (filter.category) {
+      mongoFilter.category = filter.category;
+    }
+    if (filter.priceMinMinor !== undefined || filter.priceMaxMinor !== undefined) {
+      const priceRange: Record<string, number> = {};
+      if (filter.priceMinMinor !== undefined) priceRange.$gte = filter.priceMinMinor;
+      if (filter.priceMaxMinor !== undefined) priceRange.$lte = filter.priceMaxMinor;
+      mongoFilter.ticketPriceMinor = priceRange;
+    }
+
+    const skip = (page - 1) * limit;
+    const [docs, total] = await Promise.all([
+      EventModel.find(mongoFilter).sort({ dateTime: 1 }).skip(skip).limit(limit).exec(),
+      EventModel.countDocuments(mongoFilter).exec(),
     ]);
 
     return {

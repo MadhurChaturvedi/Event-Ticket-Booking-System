@@ -51,6 +51,15 @@ class FakeEventRepository implements IEventRepository {
     };
   }
 
+  async searchUpcoming(
+    _filter: unknown,
+    page: number,
+    limit: number,
+    now: Date,
+  ): Promise<PaginatedEventsResult> {
+    return this.findUpcoming(page, limit, now);
+  }
+
   async updateById(id: string, data: UpdateEventData): Promise<EventEntity | null> {
     const idx = this.events.findIndex((e) => e.id === id);
     if (idx === -1) return null;
