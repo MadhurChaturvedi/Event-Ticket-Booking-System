@@ -13,11 +13,11 @@
     ],
     "backend/src/**/*.{ts,js}": [
       "prettier --write",
-      "eslint --config backend/eslint.config.mjs --fix"
+      "node backend/node_modules/eslint/bin/eslint.js --config backend/eslint.config.mjs --fix"
     ],
     "backend/tests/**/*.{ts,js}": [
       "prettier --write",
-      "eslint --config backend/eslint.config.mjs --fix"
+      "node backend/node_modules/eslint/bin/eslint.js --config backend/eslint.config.mjs --fix"
     ]
   },
   "devDependencies": {
