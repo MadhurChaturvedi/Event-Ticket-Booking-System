@@ -18,6 +18,9 @@
     "backend/tests/**/*.{ts,js}": [
       "prettier --write",
       "node backend/node_modules/eslint/bin/eslint.js --config backend/eslint.config.mjs --fix"
+    ],
+    "frontend/src/**/*.{ts,tsx}": [
+      "prettier --write"
     ]
   },
   "devDependencies": {
