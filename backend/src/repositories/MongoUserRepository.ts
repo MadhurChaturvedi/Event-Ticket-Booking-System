@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { ConflictError } from '../errors/AppError';
+import { isDuplicateKeyError } from '../infra/mongoErrors';
 import { UserDocument, UserModel } from '../models/User';
 import { CreateUserData, IUserRepository, UserEntity } from './interfaces/IUserRepository';
 
@@ -13,15 +14,6 @@ function toEntity(doc: UserDocument): UserEntity {
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
-}
-
-function isDuplicateKeyError(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code: unknown }).code === 11000
-  );
 }
 
 /**
