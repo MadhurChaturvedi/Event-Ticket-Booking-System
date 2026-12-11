@@ -6,6 +6,7 @@ import { AppConfig, loadConfig } from '../../src/config/env';
 import { connectMongo, disconnectMongo } from '../../src/infra/db';
 import { createLogger } from '../../src/infra/logger';
 import { createRedisClient } from '../../src/infra/redis';
+import { EventModel } from '../../src/models/Event';
 import { UserModel } from '../../src/models/User';
 
 export interface IntegrationTestContext {
@@ -50,7 +51,7 @@ export async function setupIntegrationContext(): Promise<IntegrationTestContext>
   const logger = createLogger('silent');
 
   await connectMongo(config.mongoUri, logger);
-  await UserModel.init();
+  await Promise.all([UserModel.init(), EventModel.init()]);
 
   const redis = createRedisClient(config.redisUrl, logger, TEST_REDIS_PREFIX);
   const rawRedis = new Redis(config.redisUrl, { connectTimeout: 5000 });
