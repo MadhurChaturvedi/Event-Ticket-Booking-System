@@ -127,6 +127,7 @@ export function createApp(deps: AppDependencies): Express {
     });
   }
 
+  app.get('/', healthController.getHealth);
   app.get('/health', healthController.getHealth);
   app.get('/api/docs.json', (_req, res) => {
     res.status(200).json(openApiSpec);

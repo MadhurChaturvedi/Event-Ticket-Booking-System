@@ -53,6 +53,23 @@ describe('Health endpoint', () => {
     expect(res.body.status).toBe('ok');
   });
 
+  it('exposes root GET / returning live server health check for deployed service URLs', async () => {
+    const app = createApp({
+      config: testConfig,
+      logger,
+      healthCheckers: {
+        checkMongo: async () => true,
+        checkRedis: async () => true,
+      },
+    });
+
+    const res = await request(app).get('/');
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+    expect(res.body.checks).toEqual({ mongo: 'up', redis: 'up' });
+  });
+
   it('returns 503 degraded when Redis is down', async () => {
     const app = createApp({
       config: testConfig,
