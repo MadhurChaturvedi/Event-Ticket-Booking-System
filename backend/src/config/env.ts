@@ -17,7 +17,7 @@ const rawEnvSchema = z.object({
     .string()
     .min(1)
     .default(
-      'http://localhost:5173,https://event-ticket-booking-system.vercel.app,https://event-ticket-booking-system-*.vercel.app',
+      'http://localhost:5173,https://booking-system-henna-one.vercel.app,https://booking-system-*.vercel.app,https://event-ticket-booking-system.vercel.app,https://event-ticket-booking-system-*.vercel.app',
     ),
   COOKIE_SECURE: z
     .enum(['true', 'false'])

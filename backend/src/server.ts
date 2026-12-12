@@ -7,6 +7,8 @@ import { createRedisClient } from './infra/redis';
 async function bootstrap(): Promise<void> {
   const baseConfig = loadConfig();
   const vercelProjectOrigins = [
+    'https://booking-system-henna-one.vercel.app',
+    'https://booking-system-*.vercel.app',
     'https://event-ticket-booking-system.vercel.app',
     'https://event-ticket-booking-system-*.vercel.app',
   ];
