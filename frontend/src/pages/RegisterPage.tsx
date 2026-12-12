@@ -31,7 +31,7 @@ export function RegisterPage() {
     try {
       await registerAccount(values.name, values.email, values.password);
       await login(values.email, values.password);
-      showToast('Account created! Welcome to Stagepass');
+      showToast('Account created! Welcome to EventBook');
       navigate('/', { replace: true });
     } catch (err) {
       setError('root', { message: extractApiErrorMessage(err, 'Could not create account') });

@@ -44,7 +44,7 @@ export function LoginPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">Welcome back</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Sign in to explore upcoming shows and manage your tickets.
+          Sign in to browse upcoming events and manage your reservations.
         </p>
       </div>
 

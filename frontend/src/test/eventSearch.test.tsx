@@ -3,15 +3,18 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as bookingsApi from '../api/bookingsApi';
 import * as eventsApi from '../api/eventsApi';
 import { ToastProvider } from '../components/layout/ToastProvider';
 import { EventsPage } from '../pages/EventsPage';
 
 vi.mock('../api/eventsApi');
+vi.mock('../api/bookingsApi');
 
 describe('EventsPage search and category filters', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(bookingsApi.fetchMyBookings).mockResolvedValue([]);
   });
 
   it('loads upcoming events and calls searchEvents when typing search query or choosing category', async () => {

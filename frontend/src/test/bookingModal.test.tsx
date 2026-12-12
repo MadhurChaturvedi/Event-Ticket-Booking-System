@@ -81,24 +81,33 @@ describe('BookingModal and EventCard disabled states', () => {
     });
   });
 
-  it('shows disabled Sold out and Event started buttons on EventCard', () => {
+  it('shows disabled Sold out and Event started buttons on EventCard and keeps Book more active when bookedCount > 0', () => {
     const soldOutEvent: EventItem = { ...baseEvent, seatsAvailable: 0 };
     const startedEvent: EventItem = {
       ...baseEvent,
       id: 'ev-2',
       dateTime: new Date(Date.now() - 60_000).toISOString(),
     };
+    const partiallyBookedEvent: EventItem = {
+      ...baseEvent,
+      id: 'ev-3',
+      seatsAvailable: 5,
+    };
 
     renderWithProviders(
       <>
         <EventCard event={soldOutEvent} onBookClick={vi.fn()} />
         <EventCard event={startedEvent} onBookClick={vi.fn()} />
+        <EventCard event={partiallyBookedEvent} bookedCount={2} onBookClick={vi.fn()} />
       </>,
     );
 
     const soldOutBtn = screen.getByRole('button', { name: 'Sold out' });
     const startedBtn = screen.getByRole('button', { name: 'Event started' });
+    const bookMoreBtn = screen.getByRole('button', { name: 'Book more' });
     expect(soldOutBtn).toBeDisabled();
     expect(startedBtn).toBeDisabled();
+    expect(bookMoreBtn).toBeEnabled();
+    expect(screen.getByText('Booked (2)')).toBeInTheDocument();
   });
 });

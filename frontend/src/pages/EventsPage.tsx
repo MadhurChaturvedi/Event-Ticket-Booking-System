@@ -1,19 +1,20 @@
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { CalendarX, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookingModal } from '../components/events/BookingModal';
 import { EventCard } from '../components/events/EventCard';
 import { EventFilters, FilterState } from '../components/events/EventFilters';
 import { EventSkeletonGrid } from '../components/events/EventSkeleton';
+import { useMyBookingsQuery } from '../hooks/useBookings';
 import { useDebounce } from '../hooks/useDebounce';
 import { useEventsQuery } from '../hooks/useEvents';
-import { EventCategory, EventItem } from '../types/api';
+import { EventCategory } from '../types/api';
 
 const VALID_CATEGORIES = new Set<string>(['concert', 'conference', 'sports', 'theatre']);
 
 export function EventsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
   const rawCategory = searchParams.get('category') ?? '';
   const filters: FilterState = {
@@ -55,6 +56,23 @@ export function EventsPage() {
   );
 
   const { data, isLoading, isError } = useEventsQuery(queryParams);
+  const { data: myBookings } = useMyBookingsQuery();
+
+  const bookedCountByEvent = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!myBookings) return map;
+    for (const booking of myBookings) {
+      if (booking.status === 'confirmed') {
+        map.set(booking.eventId, (map.get(booking.eventId) ?? 0) + booking.tickets);
+      }
+    }
+    return map;
+  }, [myBookings]);
+
+  const selectedEvent = useMemo(
+    () => data?.events.find((ev) => ev.id === selectedEventId) ?? null,
+    [data, selectedEventId],
+  );
 
   const updateFilters = useCallback(
     (patch: Partial<FilterState>) => {
@@ -83,13 +101,11 @@ export function EventsPage() {
   }, [setSearchParams]);
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Upcoming live experiences
-        </h1>
-        <p className="text-sm text-ink-muted sm:text-base">
-          Discover concerts, conferences, sports, and theatre with instant seat confirmation.
+    <div className="space-y-6">
+      <div className="border-b border-hairline pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Upcoming events</h1>
+        <p className="mt-1 text-sm text-ink-muted">
+          Browse scheduled events, check real-time seat inventory, and reserve tickets.
         </p>
       </div>
 
@@ -102,38 +118,43 @@ export function EventsPage() {
           Could not load events right now. Please try again in a moment.
         </div>
       ) : !data || data.events.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-md border border-hairline-soft bg-surface-soft px-6 py-16 text-center">
-          <Sparkles className="h-8 w-8 text-ink-muted" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold text-ink">No matching upcoming events</h2>
+        <div className="flex flex-col items-center justify-center rounded-md border border-hairline bg-surface-canvas px-6 py-16 text-center">
+          <CalendarX className="h-8 w-8 text-ink-soft" aria-hidden="true" />
+          <h2 className="mt-3 text-base font-semibold text-ink">No matching upcoming events</h2>
           <p className="mt-1 max-w-md text-sm text-ink-muted">
-            Try clearing a filter or broadening your date and price range.
+            Adjust your search criteria or reset filters to view all scheduled events.
           </p>
           <button
             type="button"
             onClick={resetFilters}
-            className="mt-5 rounded-full border border-ink px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-canvas"
+            className="mt-5 rounded-sm border border-hairline px-4 py-2 text-sm font-medium text-ink hover:bg-surface-soft"
           >
-            Reset all filters
+            Reset filters
           </button>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {data.events.map((ev) => (
-              <EventCard key={ev.id} event={ev} onBookClick={setSelectedEvent} />
+              <EventCard
+                key={ev.id}
+                event={ev}
+                bookedCount={bookedCountByEvent.get(ev.id) ?? 0}
+                onBookClick={(clicked) => setSelectedEventId(clicked.id)}
+              />
             ))}
           </div>
 
           {data.pagination.totalPages > 1 && (
             <nav
               aria-label="Events pagination"
-              className="flex items-center justify-between border-t border-hairline-soft pt-6"
+              className="flex items-center justify-between border-t border-hairline pt-5"
             >
               <button
                 type="button"
                 disabled={data.pagination.page <= 1}
                 onClick={() => setPage(data.pagination.page - 1)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-4 py-2 text-sm font-medium text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-hairline bg-surface-canvas px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Previous
@@ -149,7 +170,7 @@ export function EventsPage() {
                 type="button"
                 disabled={data.pagination.page >= data.pagination.totalPages}
                 onClick={() => setPage(data.pagination.page + 1)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-hairline px-4 py-2 text-sm font-medium text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-hairline bg-surface-canvas px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -159,7 +180,7 @@ export function EventsPage() {
         </>
       )}
 
-      <BookingModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
+      <BookingModal event={selectedEvent} onClose={() => setSelectedEventId(null)} />
     </div>
   );
 }

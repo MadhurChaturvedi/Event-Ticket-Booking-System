@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { loginRequest, logoutRequest, refreshRequest, registerRequest } from '../api/authApi';
+import {
+  AuthResponse,
+  loginRequest,
+  logoutRequest,
+  refreshRequest,
+  registerRequest,
+} from '../api/authApi';
 import { setAccessToken, setSessionExpiredHandler } from '../api/client';
 import { User } from '../types/api';
 
@@ -15,6 +21,18 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+// Coalesce concurrent boot refresh calls (prevents React StrictMode double-mount from triggering refresh-token reuse)
+let inFlightBootRefresh: Promise<AuthResponse> | null = null;
+
+function runCoalescedBootRefresh(): Promise<AuthResponse> {
+  if (!inFlightBootRefresh) {
+    inFlightBootRefresh = refreshRequest().finally(() => {
+      inFlightBootRefresh = null;
+    });
+  }
+  return inFlightBootRefresh;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -26,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     let active = true;
-    refreshRequest()
+    runCoalescedBootRefresh()
       .then((res) => {
         if (!active) return;
         setAccessToken(res.accessToken);

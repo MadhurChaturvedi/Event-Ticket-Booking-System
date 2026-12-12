@@ -16,23 +16,36 @@ interface BookingModalProps {
   onClose: () => void;
 }
 
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function BookingModal({ event, onClose }: BookingModalProps) {
   const [tickets, setTickets] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string>('');
   const bookMutation = useBookTicketsMutation();
+  const { reset: resetBookMutation } = bookMutation;
   const { showToast } = useToast();
 
   useEffect(() => {
     if (event) {
       setTickets(1);
       setErrorMsg(null);
-      idempotencyKeyRef.current =
-        typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random()}`;
+      resetBookMutation();
+      idempotencyKeyRef.current = generateIdempotencyKey();
     }
-  }, [event]);
+  }, [event?.id, resetBookMutation]);
+
+  useEffect(() => {
+    if (event) {
+      idempotencyKeyRef.current = generateIdempotencyKey();
+      setTickets((prev) => Math.min(Math.max(1, prev), Math.max(1, event.seatsAvailable)));
+    }
+  }, [tickets, event?.seatsAvailable]);
 
   useEffect(() => {
     if (!event) return;
@@ -73,7 +86,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -82,14 +95,14 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-modal-title"
-        className="w-full max-w-md rounded-lg bg-surface-canvas p-6 shadow-modal"
+        className="w-full max-w-md rounded-lg border border-hairline bg-surface-canvas p-6 shadow-modal"
       >
         <div className="flex items-start justify-between gap-4 border-b border-hairline-soft pb-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">
               {event.eventCode}
             </p>
-            <h2 id="booking-modal-title" className="mt-0.5 text-xl font-semibold text-ink">
+            <h2 id="booking-modal-title" className="mt-1 text-lg font-semibold text-ink">
               {event.name}
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
@@ -101,7 +114,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close booking dialog"
-            className="rounded-full p-2 text-ink-muted hover:bg-surface-strong hover:text-ink"
+            className="rounded-sm p-1.5 text-ink-muted hover:bg-surface-strong hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>
@@ -119,7 +132,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-ink">Tickets</p>
+              <p className="text-sm font-medium text-ink">Tickets</p>
               <p className="text-xs text-ink-muted">
                 {event.seatsAvailable} seat(s) available &middot; {formatPrice(event.ticketPrice)}{' '}
                 each
@@ -132,7 +145,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
                 aria-label="Decrease ticket quantity"
                 disabled={tickets <= 1 || soldOut || started}
                 onClick={() => setTickets((t) => Math.max(1, t - 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-8 w-8 items-center justify-center rounded-sm border border-hairline text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -140,7 +153,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
               <span
                 aria-live="polite"
                 data-testid="ticket-quantity"
-                className="w-8 text-center text-base font-semibold text-ink"
+                className="w-8 text-center text-sm font-semibold text-ink"
               >
                 {tickets}
               </span>
@@ -150,16 +163,16 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
                 aria-label="Increase ticket quantity"
                 disabled={tickets >= maxSeats || soldOut || started}
                 onClick={() => setTickets((t) => Math.min(maxSeats, t + 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-8 w-8 items-center justify-center rounded-sm border border-hairline text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-sm bg-surface-soft px-4 py-3">
+          <div className="flex items-center justify-between rounded-sm border border-hairline-soft bg-surface-soft px-4 py-3">
             <span className="text-sm font-medium text-ink-body">Total amount</span>
-            <span data-testid="booking-total" className="text-lg font-bold text-ink">
+            <span data-testid="booking-total" className="text-lg font-semibold text-ink">
               {formatPrice(liveTotal)}
             </span>
           </div>
@@ -168,7 +181,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="h-11 rounded-sm border border-hairline px-5 text-sm font-medium text-ink hover:border-ink"
+              className="h-10 rounded-sm border border-hairline px-4 text-sm font-medium text-ink hover:bg-surface-soft"
             >
               Cancel
             </button>
@@ -176,7 +189,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
               type="button"
               disabled={cannotBook}
               onClick={handleConfirm}
-              className="h-11 rounded-sm bg-brand px-6 text-sm font-semibold text-white transition hover:bg-brand-active disabled:cursor-not-allowed disabled:bg-brand-disabled"
+              className="h-10 rounded-sm bg-brand px-5 text-sm font-medium text-white transition hover:bg-brand-active disabled:cursor-not-allowed disabled:bg-brand-disabled disabled:text-ink-muted"
             >
               {submitLabel}
             </button>

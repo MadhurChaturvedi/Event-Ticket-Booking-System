@@ -5,12 +5,12 @@
 @layer base {
   body {
     font-family: theme('fontFamily.sans');
-    color: #222222;
-    background-color: #ffffff;
+    color: #0f172a;
+    background-color: #f8fafc;
   }
 
   :focus-visible {
-    outline: 2px solid #222222;
+    outline: 2px solid #2563eb;
     outline-offset: 2px;
   }
 }
