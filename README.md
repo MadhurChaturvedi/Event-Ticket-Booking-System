@@ -191,10 +191,22 @@ To capture screenshots of the running application for portfolio or submission re
 
 ## Deployment Notes
 
-- Set `NODE_ENV=production`, `COOKIE_SECURE=true`, strong 32+ char `JWT_ACCESS_SECRET`, and exact production origins in `CORS_ORIGIN`.
-- Run behind a TLS-terminating reverse proxy (`trust proxy` if needed for client IP extraction in rate limiting).
-- Use a MongoDB Replica Set / Atlas cluster (transactions require replica set oplogs) and managed Redis with persistence enabled.
-- Build artifacts: `cd backend && npm run build` (`node dist/server.js`) and `cd frontend && npm run build` (static bundle in `frontend/dist`).
+### Backend on Render (`render.yaml` Blueprint or Web Service)
+
+- Blueprint config is provided in [render.yaml](render.yaml):
+  - **Root Directory:** `backend`
+  - **Build Command:** `npm install --include=dev && npm run build`
+  - **Start Command:** `npm start`
+  - **Health Check Path:** `/api/health` (and `/` also returns live MongoDB + Redis health)
+- Set `NODE_ENV=production`, `COOKIE_SECURE=true`, strong 32+ char `JWT_ACCESS_SECRET`, MongoDB Atlas/Replica Set `MONGODB_URI`, `REDIS_URL`, and exact origins in `CORS_ORIGIN`.
+- In MongoDB Atlas **Network Access**, allow Render's outbound IPs (`0.0.0.0/0` or Atlas peering).
+- Run `cd backend && npm run seed:admin` once against your production `MONGODB_URI` to provision the admin account.
+
+### Frontend on Vercel (`frontend/vercel.json`)
+
+- Set **Root Directory** to `frontend` and **Framework Preset** to `Vite`.
+- [frontend/vercel.json](frontend/vercel.json) proxies `/api/:path*` to the Render backend and rewrites all SPA routes to `/index.html`, ensuring first-party `httpOnly` refresh cookies and zero CORS preflight issues.
+- Optional env var in Vercel: `VITE_API_BASE_URL=/api` (also auto-resolved for `*.vercel.app` hosts in [client.ts](frontend/src/api/client.ts)).
 
 ---
 
