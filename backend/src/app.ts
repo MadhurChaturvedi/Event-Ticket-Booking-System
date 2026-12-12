@@ -58,22 +58,35 @@ function resolveGlobalRateLimitKey(req: express.Request, tokenService?: TokenSer
   return `rl:global:ip:${req.ip ?? 'unknown'}`;
 }
 
+function isOriginAllowed(origin: string, allowedPatterns: string[]): boolean {
+  const normalizedOrigin = origin.replace(/\/+$/, '');
+  return allowedPatterns.some((pattern) => {
+    const cleanPattern = pattern.replace(/\/+$/, '');
+    if (!cleanPattern.includes('*')) {
+      return normalizedOrigin === cleanPattern;
+    }
+    const regexStr =
+      '^' +
+      cleanPattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-zA-Z0-9-]+') +
+      '$';
+    return new RegExp(regexStr).test(normalizedOrigin);
+  });
+}
+
 /**
  * Builds and configures the Express application with injected dependencies.
  */
 export function createApp(deps: AppDependencies): Express {
   const app = express();
 
-  if (deps.config.nodeEnv === 'production') {
-    app.set('trust proxy', 1);
-  }
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(requestIdMiddleware);
   app.use(helmet());
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || deps.config.corsOrigins.includes(origin)) {
+        if (!origin || isOriginAllowed(origin, deps.config.corsOrigins)) {
           callback(null, true);
           return;
         }

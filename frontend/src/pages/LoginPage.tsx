@@ -104,7 +104,7 @@ export function LoginPage() {
       </form>
 
       <p className="mt-6 text-center text-sm text-ink-muted">
-        New to Stagepass?{' '}
+        New to EventBook?{' '}
         <Link to="/register" className="font-semibold text-ink underline underline-offset-2">
           Create an account
         </Link>

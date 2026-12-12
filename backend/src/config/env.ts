@@ -13,7 +13,12 @@ const rawEnvSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_ACCESS_EXPIRES_IN: z.string().min(1).default('15m'),
   REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(604800),
-  CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  CORS_ORIGIN: z
+    .string()
+    .min(1)
+    .default(
+      'http://localhost:5173,https://event-ticket-booking-system.vercel.app,https://event-ticket-booking-system-*.vercel.app',
+    ),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')
@@ -70,7 +75,7 @@ export function loadConfig(envInput: NodeJS.ProcessEnv = process.env): AppConfig
   }
 
   const corsOrigins = data.CORS_ORIGIN.split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   return {
