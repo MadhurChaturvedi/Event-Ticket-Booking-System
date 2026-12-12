@@ -1,7 +1,14 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { ApiErrorResponse, User } from '../types/api';
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
+function resolveApiBaseUrl(): string {
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app')) {
+    return '/api';
+  }
+  return import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
+}
+
+const baseURL = resolveApiBaseUrl();
 
 let inMemoryAccessToken: string | null = null;
 let onSessionExpired: (() => void) | null = null;

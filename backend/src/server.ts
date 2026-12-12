@@ -5,7 +5,15 @@ import { createLogger } from './infra/logger';
 import { createRedisClient } from './infra/redis';
 
 async function bootstrap(): Promise<void> {
-  const config = loadConfig();
+  const baseConfig = loadConfig();
+  const vercelProjectOrigins = [
+    'https://event-ticket-booking-system.vercel.app',
+    'https://event-ticket-booking-system-*.vercel.app',
+  ];
+  const config = {
+    ...baseConfig,
+    corsOrigins: Array.from(new Set([...baseConfig.corsOrigins, ...vercelProjectOrigins])),
+  };
   const logger = createLogger(config.logLevel);
 
   await connectMongo(config.mongoUri, logger);
