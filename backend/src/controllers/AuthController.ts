@@ -13,23 +13,24 @@ export class AuthController {
     private readonly config: AppConfig,
   ) {}
 
-  private setRefreshCookie(res: Response, token: string): void {
-    res.cookie(REFRESH_COOKIE_NAME, token, {
+  private cookieOptions() {
+    return {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: (this.config.cookieSecure ? 'none' : 'lax') as 'none' | 'lax',
       secure: this.config.cookieSecure,
       path: '/api/auth',
+    };
+  }
+
+  private setRefreshCookie(res: Response, token: string): void {
+    res.cookie(REFRESH_COOKIE_NAME, token, {
+      ...this.cookieOptions(),
       maxAge: this.config.refreshTokenTtlSeconds * 1000,
     });
   }
 
   private clearRefreshCookie(res: Response): void {
-    res.clearCookie(REFRESH_COOKIE_NAME, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: this.config.cookieSecure,
-      path: '/api/auth',
-    });
+    res.clearCookie(REFRESH_COOKIE_NAME, this.cookieOptions());
   }
 
   public register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

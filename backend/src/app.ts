@@ -64,6 +64,9 @@ function resolveGlobalRateLimitKey(req: express.Request, tokenService?: TokenSer
 export function createApp(deps: AppDependencies): Express {
   const app = express();
 
+  if (deps.config.nodeEnv === 'production') {
+    app.set('trust proxy', 1);
+  }
   app.disable('x-powered-by');
   app.use(requestIdMiddleware);
   app.use(helmet());
