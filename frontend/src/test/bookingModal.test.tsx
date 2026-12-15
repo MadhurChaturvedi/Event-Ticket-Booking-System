@@ -12,11 +12,13 @@ vi.mock('../api/bookingsApi');
 
 function renderWithProviders(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <ToastProvider>{ui}</ToastProvider>
-    </QueryClientProvider>,
-  );
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={qc}>
+        <ToastProvider>{children}</ToastProvider>
+      </QueryClientProvider>
+    ),
+  });
 }
 
 const baseEvent: EventItem = {
@@ -119,11 +121,11 @@ describe('BookingModal and EventCard disabled states', () => {
     expect(screen.getByText('Booked (2)')).toBeInTheDocument();
   });
 
-  it('caps BookingModal stepper at remaining user quota out of 5 even when more seats exist', async () => {
+  it('caps BookingModal stepper at remaining user quota out of 5 and disables submit at 5/5', async () => {
     const user = userEvent.setup();
     const abundantEvent: EventItem = { ...baseEvent, seatsAvailable: 100 };
 
-    renderWithProviders(
+    const { rerender } = renderWithProviders(
       <BookingModal event={abundantEvent} alreadyBookedCount={3} onClose={vi.fn()} />,
     );
 
@@ -133,5 +135,8 @@ describe('BookingModal and EventCard disabled states', () => {
     await user.click(incBtn);
     expect(screen.getByTestId('ticket-quantity')).toHaveTextContent('2');
     expect(incBtn).toBeDisabled();
+
+    rerender(<BookingModal event={abundantEvent} alreadyBookedCount={5} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Limit reached (5/5)' })).toBeDisabled();
   });
 });

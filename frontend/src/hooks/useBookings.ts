@@ -21,7 +21,12 @@ export function useBookTicketsMutation() {
       tickets: number;
       idempotencyKey?: string;
     }) => bookTickets(eventId, tickets, idempotencyKey),
-    onSuccess: () => {
+    onSuccess: (newBooking) => {
+      qc.setQueryData<BookingItem[]>(['bookings', 'me'], (previous) => {
+        if (!previous) return [newBooking];
+        if (previous.some((b) => b.id === newBooking.id)) return previous;
+        return [newBooking, ...previous];
+      });
       void qc.invalidateQueries({ queryKey: ['events'] });
       void qc.invalidateQueries({ queryKey: ['bookings', 'me'] });
     },

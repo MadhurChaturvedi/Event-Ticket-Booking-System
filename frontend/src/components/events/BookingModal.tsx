@@ -65,7 +65,13 @@ export function BookingModal({ event, alreadyBookedCount = 0, onClose }: Booking
   const started = isEventStarted(event.dateTime);
   const soldOut = event.seatsAvailable <= 0;
   const limitReached = remainingQuota <= 0;
-  const cannotBook = started || soldOut || limitReached || bookMutation.isPending;
+  const cannotBook =
+    started ||
+    soldOut ||
+    limitReached ||
+    tickets > maxBookable ||
+    tickets > MAX_TICKETS_PER_EVENT ||
+    bookMutation.isPending;
   const liveTotal = computeLiveTotal(event.ticketPrice, tickets);
 
   let submitLabel = 'Confirm booking';
@@ -127,6 +133,15 @@ export function BookingModal({ event, alreadyBookedCount = 0, onClose }: Booking
         </div>
 
         <div className="mt-5 space-y-5">
+          {limitReached && (
+            <div
+              role="status"
+              className="rounded-sm border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800"
+            >
+              You have already booked the maximum of {MAX_TICKETS_PER_EVENT} tickets for this event.
+            </div>
+          )}
+
           {errorMsg && (
             <div
               role="alert"
