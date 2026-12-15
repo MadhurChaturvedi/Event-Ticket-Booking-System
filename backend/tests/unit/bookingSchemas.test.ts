@@ -1,13 +1,14 @@
 import { addSeatsSchema, bookTicketsSchema } from '../../src/schemas/bookingSchemas';
 
 describe('Booking Zod schemas', () => {
-  it('accepts positive integer ticket counts', () => {
+  it('accepts positive integer ticket counts up to 5', () => {
     expect(bookTicketsSchema.parse({ tickets: 1 })).toEqual({ tickets: 1 });
     expect(bookTicketsSchema.parse({ tickets: 5 })).toEqual({ tickets: 5 });
   });
 
-  it('rejects 1.5, "2", 0, -1, null, missing, and NaN', () => {
+  it('rejects 6, 1.5, "2", 0, -1, null, missing, and NaN', () => {
     const invalidInputs: unknown[] = [
+      { tickets: 6 },
       { tickets: 1.5 },
       { tickets: '2' },
       { tickets: 0 },

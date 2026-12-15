@@ -241,4 +241,25 @@ describe('BookingService', () => {
 
     await expect(service.bookTickets('user-1', 'ev-past', 1)).rejects.toThrow(UnprocessableError);
   });
+
+  it('enforces a maximum of 5 confirmed tickets per user per event and restores quota on cancel', async () => {
+    const { service, repo } = makeDeps();
+
+    const b1 = await service.bookTickets('user-1', 'ev-1', 3);
+    const b2 = await service.bookTickets('user-1', 'ev-1', 2);
+    expect(b1.tickets + b2.tickets).toBe(5);
+
+    // 6th ticket for same user & event must fail without changing seatsAvailable
+    await expect(service.bookTickets('user-1', 'ev-1', 1)).rejects.toThrow(ConflictError);
+    expect(repo.events.get('ev-1')?.seatsAvailable).toBe(5);
+
+    // Different user can still book up to 5 tickets
+    const otherUserBooking = await service.bookTickets('user-2', 'ev-1', 4);
+    expect(otherUserBooking.tickets).toBe(4);
+
+    // Cancelling b1 frees user-1 quota back up
+    await service.cancelBooking('user-1', b1.id);
+    const b3 = await service.bookTickets('user-1', 'ev-1', 3);
+    expect(b3.tickets).toBe(3);
+  });
 });
