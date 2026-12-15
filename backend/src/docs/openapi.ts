@@ -138,13 +138,14 @@ export const openApiSpec = {
     '/events/{id}/book': {
       post: {
         tags: ['Bookings'],
-        summary: 'Book tickets transactionally with optional Idempotency-Key header',
+        summary:
+          'Book up to 5 tickets per user per event transactionally with optional Idempotency-Key header',
         security: [{ BearerAuth: [] }],
         responses: {
           '201': { description: 'Booking confirmed' },
-          '400': { description: 'Invalid ticket count' },
+          '400': { description: 'Invalid ticket count or exceeds 5 per request' },
           '404': { description: 'Event not found' },
-          '409': { description: 'Sold out or insufficient seats' },
+          '409': { description: 'Sold out, insufficient seats, or user 5-ticket limit exceeded' },
           '422': { description: 'Event already started' },
         },
       },

@@ -1,5 +1,5 @@
 import { Calendar, CheckCircle2, MapPin, Users } from 'lucide-react';
-import { EventItem } from '../../types/api';
+import { EventItem, MAX_TICKETS_PER_EVENT } from '../../types/api';
 import { formatEventDate, formatPrice, isEventStarted } from '../../utils/formatters';
 import { CATEGORY_META } from './categoryStyles';
 
@@ -14,11 +14,14 @@ export function EventCard({ event, bookedCount = 0, onBookClick }: EventCardProp
   const Icon = meta.icon;
   const started = isEventStarted(event.dateTime);
   const soldOut = event.seatsAvailable <= 0;
-  const disabled = started || soldOut;
+  const limitReached = bookedCount >= MAX_TICKETS_PER_EVENT;
+  const disabled = started || soldOut || limitReached;
 
   let buttonLabel = bookedCount > 0 ? 'Book more' : 'Book tickets';
   if (started) buttonLabel = 'Event started';
   else if (soldOut) buttonLabel = 'Sold out';
+  else if (limitReached)
+    buttonLabel = `Limit reached (${MAX_TICKETS_PER_EVENT}/${MAX_TICKETS_PER_EVENT})`;
 
   return (
     <article className="flex flex-col rounded-md border border-hairline bg-surface-canvas p-5 shadow-card transition hover:border-hairline-strong hover:shadow-card-hover">

@@ -2,7 +2,7 @@ import { Minus, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { extractApiErrorMessage } from '../../api/client';
 import { useBookTicketsMutation } from '../../hooks/useBookings';
-import { EventItem } from '../../types/api';
+import { EventItem, MAX_TICKETS_PER_EVENT } from '../../types/api';
 import {
   computeLiveTotal,
   formatEventDate,
@@ -13,6 +13,7 @@ import { useToast } from '../layout/ToastProvider';
 
 interface BookingModalProps {
   event: EventItem | null;
+  alreadyBookedCount?: number;
   onClose: () => void;
 }
 
@@ -23,13 +24,16 @@ function generateIdempotencyKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function BookingModal({ event, onClose }: BookingModalProps) {
+export function BookingModal({ event, alreadyBookedCount = 0, onClose }: BookingModalProps) {
   const [tickets, setTickets] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string>('');
   const bookMutation = useBookTicketsMutation();
   const { reset: resetBookMutation } = bookMutation;
   const { showToast } = useToast();
+
+  const remainingQuota = Math.max(0, MAX_TICKETS_PER_EVENT - alreadyBookedCount);
+  const maxBookable = event ? Math.max(1, Math.min(event.seatsAvailable, remainingQuota)) : 1;
 
   useEffect(() => {
     if (event) {
@@ -43,9 +47,9 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
   useEffect(() => {
     if (event) {
       idempotencyKeyRef.current = generateIdempotencyKey();
-      setTickets((prev) => Math.min(Math.max(1, prev), Math.max(1, event.seatsAvailable)));
+      setTickets((prev) => Math.min(Math.max(1, prev), maxBookable));
     }
-  }, [tickets, event?.seatsAvailable]);
+  }, [tickets, maxBookable, event]);
 
   useEffect(() => {
     if (!event) return;
@@ -60,13 +64,15 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
 
   const started = isEventStarted(event.dateTime);
   const soldOut = event.seatsAvailable <= 0;
-  const maxSeats = Math.max(1, event.seatsAvailable);
-  const cannotBook = started || soldOut || bookMutation.isPending;
+  const limitReached = remainingQuota <= 0;
+  const cannotBook = started || soldOut || limitReached || bookMutation.isPending;
   const liveTotal = computeLiveTotal(event.ticketPrice, tickets);
 
   let submitLabel = 'Confirm booking';
   if (started) submitLabel = 'Event started';
   else if (soldOut) submitLabel = 'Sold out';
+  else if (limitReached)
+    submitLabel = `Limit reached (${MAX_TICKETS_PER_EVENT}/${MAX_TICKETS_PER_EVENT})`;
   else if (bookMutation.isPending) submitLabel = 'Booking...';
 
   const handleConfirm = async () => {
@@ -130,12 +136,15 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
             </div>
           )}
 
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-ink">Tickets</p>
               <p className="text-xs text-ink-muted">
-                {event.seatsAvailable} seat(s) available &middot; {formatPrice(event.ticketPrice)}{' '}
-                each
+                {event.seatsAvailable} seat(s) left &middot; {formatPrice(event.ticketPrice)} each
+              </p>
+              <p className="mt-0.5 text-xs text-ink-soft">
+                Max {MAX_TICKETS_PER_EVENT} tickets per user
+                {alreadyBookedCount > 0 ? ` (${alreadyBookedCount} already booked)` : ''}
               </p>
             </div>
 
@@ -143,7 +152,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
               <button
                 type="button"
                 aria-label="Decrease ticket quantity"
-                disabled={tickets <= 1 || soldOut || started}
+                disabled={tickets <= 1 || soldOut || started || limitReached}
                 onClick={() => setTickets((t) => Math.max(1, t - 1))}
                 className="flex h-8 w-8 items-center justify-center rounded-sm border border-hairline text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -161,8 +170,8 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
               <button
                 type="button"
                 aria-label="Increase ticket quantity"
-                disabled={tickets >= maxSeats || soldOut || started}
-                onClick={() => setTickets((t) => Math.min(maxSeats, t + 1))}
+                disabled={tickets >= maxBookable || soldOut || started || limitReached}
+                onClick={() => setTickets((t) => Math.min(maxBookable, t + 1))}
                 className="flex h-8 w-8 items-center justify-center rounded-sm border border-hairline text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" />

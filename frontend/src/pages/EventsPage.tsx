@@ -180,7 +180,11 @@ export function EventsPage() {
         </>
       )}
 
-      <BookingModal event={selectedEvent} onClose={() => setSelectedEventId(null)} />
+      <BookingModal
+        event={selectedEvent}
+        alreadyBookedCount={selectedEvent ? (bookedCountByEvent.get(selectedEvent.id) ?? 0) : 0}
+        onClose={() => setSelectedEventId(null)}
+      />
     </div>
   );
 }

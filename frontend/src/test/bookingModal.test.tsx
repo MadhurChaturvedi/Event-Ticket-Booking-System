@@ -81,7 +81,7 @@ describe('BookingModal and EventCard disabled states', () => {
     });
   });
 
-  it('shows disabled Sold out and Event started buttons on EventCard and keeps Book more active when bookedCount > 0', () => {
+  it('shows disabled Sold out, Event started, and Limit reached buttons on EventCard while keeping Book more active below 5', () => {
     const soldOutEvent: EventItem = { ...baseEvent, seatsAvailable: 0 };
     const startedEvent: EventItem = {
       ...baseEvent,
@@ -93,21 +93,45 @@ describe('BookingModal and EventCard disabled states', () => {
       id: 'ev-3',
       seatsAvailable: 5,
     };
+    const maxedOutEvent: EventItem = {
+      ...baseEvent,
+      id: 'ev-4',
+      seatsAvailable: 20,
+    };
 
     renderWithProviders(
       <>
         <EventCard event={soldOutEvent} onBookClick={vi.fn()} />
         <EventCard event={startedEvent} onBookClick={vi.fn()} />
         <EventCard event={partiallyBookedEvent} bookedCount={2} onBookClick={vi.fn()} />
+        <EventCard event={maxedOutEvent} bookedCount={5} onBookClick={vi.fn()} />
       </>,
     );
 
     const soldOutBtn = screen.getByRole('button', { name: 'Sold out' });
     const startedBtn = screen.getByRole('button', { name: 'Event started' });
     const bookMoreBtn = screen.getByRole('button', { name: 'Book more' });
+    const limitReachedBtn = screen.getByRole('button', { name: 'Limit reached (5/5)' });
     expect(soldOutBtn).toBeDisabled();
     expect(startedBtn).toBeDisabled();
     expect(bookMoreBtn).toBeEnabled();
+    expect(limitReachedBtn).toBeDisabled();
     expect(screen.getByText('Booked (2)')).toBeInTheDocument();
+  });
+
+  it('caps BookingModal stepper at remaining user quota out of 5 even when more seats exist', async () => {
+    const user = userEvent.setup();
+    const abundantEvent: EventItem = { ...baseEvent, seatsAvailable: 100 };
+
+    renderWithProviders(
+      <BookingModal event={abundantEvent} alreadyBookedCount={3} onClose={vi.fn()} />,
+    );
+
+    const incBtn = screen.getByRole('button', { name: /increase ticket quantity/i });
+    expect(screen.getByTestId('ticket-quantity')).toHaveTextContent('1');
+
+    await user.click(incBtn);
+    expect(screen.getByTestId('ticket-quantity')).toHaveTextContent('2');
+    expect(incBtn).toBeDisabled();
   });
 });

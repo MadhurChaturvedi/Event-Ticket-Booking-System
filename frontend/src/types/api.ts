@@ -1,5 +1,7 @@
 export type UserRole = 'user' | 'admin';
 
+export const MAX_TICKETS_PER_EVENT = 5;
+
 export interface User {
   id: string;
   name: string;
