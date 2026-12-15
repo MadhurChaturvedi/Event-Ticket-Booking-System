@@ -132,6 +132,14 @@ cd ../frontend && npm install
 
 ### 4. Run Backend & Frontend Locally
 
+Run both together with a single command from the repository root:
+
+```bash
+npm run dev
+```
+
+Or run them in separate terminals:
+
 ```bash
 # Terminal 1 — Backend API (http://localhost:4000, Swagger UI at http://localhost:4000/api/docs)
 cd backend && npm run dev
