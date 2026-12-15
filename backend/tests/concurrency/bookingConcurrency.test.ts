@@ -32,7 +32,13 @@ describe('Booking concurrency tests (MongoDB Atlas transactions)', () => {
 
   it('allows exactly 10 out of 50 parallel bookings for a 10-seat event and leaves seatsAvailable at 0', async () => {
     const adminToken = await createUserAndLogin('admin', 'conc-admin@example.com');
-    const userToken = await createUserAndLogin('user', 'conc-user@example.com');
+
+    // Create 10 distinct users (each fires 5 parallel requests = 50 total parallel bookings)
+    const userTokens = await Promise.all(
+      Array.from({ length: 10 }, (_, idx) =>
+        createUserAndLogin('user', `conc-user-${idx}@example.com`),
+      ),
+    );
 
     const evRes = await request(ctx.app)
       .post('/api/events')
@@ -50,14 +56,16 @@ describe('Booking concurrency tests (MongoDB Atlas transactions)', () => {
 
     const eventId = evRes.body.event.id as string;
 
-    const responses = await Promise.all(
-      Array.from({ length: 50 }, () =>
+    const parallelRequests = userTokens.flatMap((token) =>
+      Array.from({ length: 5 }, () =>
         request(ctx.app)
           .post(`/api/events/${eventId}/book`)
-          .set('Authorization', `Bearer ${userToken}`)
+          .set('Authorization', `Bearer ${token}`)
           .send({ tickets: 1 }),
       ),
     );
+
+    const responses = await Promise.all(parallelRequests);
 
     const successes = responses.filter((r) => r.status === 201);
     const conflicts = responses.filter((r) => r.status === 409);
@@ -74,6 +82,47 @@ describe('Booking concurrency tests (MongoDB Atlas transactions)', () => {
     }).exec();
     expect(confirmedCount).toBe(10);
     expect(updatedEvent!.seatsAvailable + confirmedCount).toBe(updatedEvent!.totalSeats);
+  });
+
+  it('enforces max 5 tickets per user under 15 parallel requests from the same user', async () => {
+    const adminToken = await createUserAndLogin('admin', 'limit-conc-admin@example.com');
+    const userToken = await createUserAndLogin('user', 'limit-conc-user@example.com');
+
+    const evRes = await request(ctx.app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        eventCode: 'CONC-LIMIT-5',
+        name: 'Quota Concurrency Show',
+        venue: 'Arena',
+        category: 'concert',
+        dateTime: new Date(Date.now() + 86400_000).toISOString(),
+        ticketPrice: 400,
+        totalSeats: 15,
+      })
+      .expect(201);
+
+    const eventId = evRes.body.event.id as string;
+
+    const responses = await Promise.all(
+      Array.from({ length: 15 }, () =>
+        request(ctx.app)
+          .post(`/api/events/${eventId}/book`)
+          .set('Authorization', `Bearer ${userToken}`)
+          .send({ tickets: 1 }),
+      ),
+    );
+
+    const successes = responses.filter((r) => r.status === 201);
+    const limitRejected = responses.filter(
+      (r) => r.status === 409 && r.body?.error?.code === 'TICKET_LIMIT_EXCEEDED',
+    );
+
+    expect(successes).toHaveLength(5);
+    expect(limitRejected).toHaveLength(10);
+
+    const updatedEvent = await EventModel.findById(eventId).exec();
+    expect(updatedEvent?.seatsAvailable).toBe(10);
   });
 
   it('allows only one success when double-cancelling a booking in parallel', async () => {

@@ -3,6 +3,7 @@ import { ConflictError, NotFoundError, UnprocessableError } from '../errors/AppE
 import { isDuplicateKeyError } from '../infra/mongoErrors';
 import { BookingDocument, BookingModel } from '../models/Booking';
 import { EventDocument, EventModel } from '../models/Event';
+import { MAX_TICKETS_PER_USER_PER_EVENT } from '../schemas/bookingSchemas';
 import {
   BookTicketsParams,
   BookingWithEventEntity,
@@ -72,6 +73,27 @@ export class MongoBookingRepository implements IBookingRepository {
           throw new ConflictError(
             'INSUFFICIENT_SEATS',
             `Only ${current.seatsAvailable} seat(s) remaining`,
+          );
+        }
+
+        const existingAgg = await BookingModel.aggregate<{ total: number }>([
+          {
+            $match: {
+              user: new mongoose.Types.ObjectId(params.userId),
+              event: updatedEvent._id,
+              status: 'confirmed',
+            },
+          },
+          { $group: { _id: null, total: { $sum: '$tickets' } } },
+        ])
+          .session(session)
+          .exec();
+
+        const alreadyBooked = existingAgg[0]?.total ?? 0;
+        if (alreadyBooked + params.tickets > MAX_TICKETS_PER_USER_PER_EVENT) {
+          throw new ConflictError(
+            'TICKET_LIMIT_EXCEEDED',
+            `You can book at most ${MAX_TICKETS_PER_USER_PER_EVENT} tickets per event (${alreadyBooked} already booked)`,
           );
         }
 

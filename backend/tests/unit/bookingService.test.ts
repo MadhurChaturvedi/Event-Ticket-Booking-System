@@ -7,6 +7,7 @@ import {
   IBookingRepository,
 } from '../../src/repositories/interfaces/IBookingRepository';
 import { EventEntity } from '../../src/repositories/interfaces/IEventRepository';
+import { MAX_TICKETS_PER_USER_PER_EVENT } from '../../src/schemas/bookingSchemas';
 import { BookingService } from '../../src/services/BookingService';
 
 class FakeBookingRepository implements IBookingRepository {
@@ -40,6 +41,16 @@ class FakeBookingRepository implements IBookingRepository {
     }
     if (ev.seatsAvailable < params.tickets) {
       throw new ConflictError('INSUFFICIENT_SEATS', 'Not enough seats available');
+    }
+
+    const alreadyBooked = this.bookings
+      .filter((b) => b.userId === params.userId && b.eventId === ev.id && b.status === 'confirmed')
+      .reduce((sum, b) => sum + b.tickets, 0);
+    if (alreadyBooked + params.tickets > MAX_TICKETS_PER_USER_PER_EVENT) {
+      throw new ConflictError(
+        'TICKET_LIMIT_EXCEEDED',
+        `You can book at most ${MAX_TICKETS_PER_USER_PER_EVENT} tickets per event`,
+      );
     }
 
     ev.seatsAvailable -= params.tickets;

@@ -213,4 +213,78 @@ describe('Bookings integration (MongoDB Atlas + Redis Cloud)', () => {
     expect(cancelAfterStart.status).toBe(422);
     expect(cancelAfterStart.body.error.code).toBe('EVENT_STARTED');
   });
+
+  it('caps confirmed bookings at 5 tickets per user per event and restores quota on cancellation', async () => {
+    const admin = await createUserAndLogin('admin', 'limit-admin@example.com');
+    const alice = await createUserAndLogin('user', 'limit-alice@example.com');
+    const bob = await createUserAndLogin('user', 'limit-bob@example.com');
+
+    const evRes = await request(ctx.app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        eventCode: 'MAX-5',
+        name: 'Max Five Show',
+        venue: 'Main Hall',
+        category: 'concert',
+        dateTime: new Date(Date.now() + 86400_000).toISOString(),
+        ticketPrice: 300,
+        totalSeats: 20,
+      })
+      .expect(201);
+    const eventId = evRes.body.event.id as string;
+
+    // 6 in a single request -> 400 validation error
+    await request(ctx.app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ tickets: 6 })
+      .expect(400);
+
+    // 3 + 2 = 5 allowed
+    const b1 = await request(ctx.app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ tickets: 3 })
+      .expect(201);
+
+    await request(ctx.app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ tickets: 2 })
+      .expect(201);
+
+    // 6th ticket for alice -> 409 TICKET_LIMIT_EXCEEDED and seats remain 15
+    const overLimit = await request(ctx.app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ tickets: 1 });
+    expect(overLimit.status).toBe(409);
+    expect(overLimit.body.error.code).toBe('TICKET_LIMIT_EXCEEDED');
+    await assertSeatInvariant(eventId);
+
+    const dbEvent = await EventModel.findById(eventId).exec();
+    expect(dbEvent?.seatsAvailable).toBe(15);
+
+    // Another user (bob) has an independent 5-ticket quota
+    await request(ctx.app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', `Bearer ${bob.token}`)
+      .send({ tickets: 5 })
+      .expect(201);
+
+    // Alice cancels 3 tickets -> can now book up to 3 more
+    await request(ctx.app)
+      .post(`/api/bookings/${b1.body.booking.id}/cancel`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .expect(200);
+
+    await request(ctx.app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ tickets: 3 })
+      .expect(201);
+
+    await assertSeatInvariant(eventId);
+  });
 });

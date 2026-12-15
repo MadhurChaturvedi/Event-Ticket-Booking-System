@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const MAX_TICKETS_PER_USER_PER_EVENT = 5;
+
 export const bookTicketsSchema = z
   .object({
     tickets: z
@@ -8,7 +10,11 @@ export const bookTicketsSchema = z
         invalid_type_error: 'tickets must be an integer',
       })
       .int('tickets must be an integer')
-      .min(1, 'tickets must be at least 1'),
+      .min(1, 'tickets must be at least 1')
+      .max(
+        MAX_TICKETS_PER_USER_PER_EVENT,
+        `You can book at most ${MAX_TICKETS_PER_USER_PER_EVENT} tickets per booking`,
+      ),
   })
   .strip();
 
