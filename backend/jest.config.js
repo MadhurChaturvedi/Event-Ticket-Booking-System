@@ -1,16 +1,10 @@
 /** @type {import('jest').Config} */
 module.exports = {
-  preset: 'ts-jest',
   testEnvironment: 'node',
   roots: ['<rootDir>/tests'],
-  testMatch: ['**/*.test.ts'],
+  testMatch: ['**/*.test.js'],
   clearMocks: true,
-  collectCoverageFrom: [
-    'src/**/*.ts',
-    '!src/server.ts',
-    '!src/scripts/**',
-    '!src/docs/**',
-  ],
+  collectCoverageFrom: ['src/**/*.js', '!src/server.js', '!src/scripts/**', '!src/docs/**'],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'text-summary', 'lcov'],
   reporters: [

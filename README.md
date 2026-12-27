@@ -1,6 +1,6 @@
 # Stagepass — Event Ticket Booking System
 
-A full-stack, concurrency-safe Event Ticket Booking System built as a strict **Test-Driven Development (Red-Green-Refactor)** kata using **Node.js 20, Express, TypeScript (strict), MongoDB (ACID transactions), Redis, and React 18 + Tailwind CSS**.
+A full-stack, concurrency-safe Event Ticket Booking System built as a strict **Test-Driven Development (Red-Green-Refactor)** kata using **Node.js 20, Express, core JavaScript, MongoDB (ACID transactions), Redis, and React 18 + Tailwind CSS**.
 
 ---
 
@@ -30,7 +30,7 @@ flowchart LR
 ### Monorepo Layout
 
 ```text
-├── backend/                 # Express + TypeScript API, Jest unit/integration/concurrency tests
+├── backend/                 # Express + core JavaScript API, Jest unit/integration/concurrency tests
 ├── frontend/                # React 18 + Vite + Tailwind UI, Vitest + RTL tests
 ├── prompts/                 # Kata notes and development log
 ├── DESIGN.md                # OpenDesignMD visual system tokens (Airbnb marketplace aesthetic)
@@ -214,7 +214,7 @@ To capture screenshots of the running application for portfolio or submission re
 
 - Set **Root Directory** to `frontend` and **Framework Preset** to `Vite`.
 - [frontend/vercel.json](frontend/vercel.json) proxies `/api/:path*` to the Render backend and rewrites all SPA routes to `/index.html`, ensuring first-party `httpOnly` refresh cookies and zero CORS preflight issues.
-- Optional env var in Vercel: `VITE_API_BASE_URL=/api` (also auto-resolved for `*.vercel.app` hosts in [client.ts](frontend/src/api/client.ts)).
+- Optional env var in Vercel: `VITE_API_BASE_URL=/api` (also auto-resolved for `*.vercel.app` hosts in [client.js](frontend/src/api/client.js)).
 
 ---
 
