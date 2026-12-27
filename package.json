@@ -5,22 +5,22 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "prepare": "husky",
-    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,yml}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml}\""
+    "format": "prettier --write \"**/*.{js,jsx,mjs,json,md,yml}\"",
+    "format:check": "prettier --check \"**/*.{js,jsx,mjs,json,md,yml}\""
   },
   "lint-staged": {
     "*.{json,md,yml}": [
       "prettier --write"
     ],
-    "backend/src/**/*.{ts,js}": [
+    "backend/src/**/*.js": [
       "prettier --write",
       "node backend/node_modules/eslint/bin/eslint.js --config backend/eslint.config.mjs --fix"
     ],
-    "backend/tests/**/*.{ts,js}": [
+    "backend/tests/**/*.js": [
       "prettier --write",
       "node backend/node_modules/eslint/bin/eslint.js --config backend/eslint.config.mjs --fix"
     ],
-    "frontend/src/**/*.{ts,tsx}": [
+    "frontend/src/**/*.{js,jsx}": [
       "prettier --write"
     ]
   },
